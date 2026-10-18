@@ -3037,6 +3037,9 @@ impl LivingEntity {
             if perished && let Some(mob) = dyn_self.get_mob() {
                 mob.drop_inventory();
             }
+            if perished {
+                self.create_wither_rose(kill_credit.as_deref());
+            }
 
             // Broadcast death message if it's a player and the gamerule is enabled
             self.broadcast_death_message(&*dyn_self, damage_type, source, cause);
@@ -3164,6 +3167,37 @@ impl LivingEntity {
                 "Named entity {} died: {}",
                 dyn_self.get_display_name().to_pretty_console(),
                 death_message.to_pretty_console()
+            );
+        }
+    }
+
+    fn create_wither_rose(&self, killer: Option<&dyn EntityBase>) {
+        if killer.is_none_or(|killer| killer.get_entity().entity_type != &EntityType::WITHER) {
+            return;
+        }
+        let world = self.entity.world.load();
+        let pos = self.entity.block_pos.load();
+        let state = Block::WITHER_ROSE.default_state;
+        if world.level_info.load().game_rules.mob_griefing
+            && world.get_block_state(&pos).is_air()
+            && world.block_registry.can_place_at(
+                None,
+                Some(&**world),
+                &**world,
+                None,
+                &Block::WITHER_ROSE,
+                state,
+                &pos,
+                None,
+                None,
+            )
+        {
+            world.set_block_state(&pos, state.id, pumpkin_world::world::BlockFlags::NOTIFY_ALL);
+        } else {
+            // Wither roses drop at the victim's position even with mob drops disabled.
+            world.spawn_item_at(
+                self.entity.pos.load(),
+                ItemStack::new(1, &Item::WITHER_ROSE),
             );
         }
     }
