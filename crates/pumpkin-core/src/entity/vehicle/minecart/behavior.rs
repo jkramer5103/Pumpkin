@@ -159,7 +159,10 @@ pub(super) fn pushable_by(own_id: i32, own_team: Option<&Team>, other: &dyn Enti
 /// (MC-90923).
 pub(super) fn can_be_picked_up(other: &dyn EntityBase) -> bool {
     other.get_player().is_none()
-        && other.get_entity().entity_type != &EntityType::IRON_GOLEM
+        && !matches!(
+            other.get_entity().entity_type,
+            &EntityType::IRON_GOLEM | &EntityType::WITHER
+        )
         && !is_minecart(other.get_entity().entity_type)
         && !other.is_passenger()
 }
