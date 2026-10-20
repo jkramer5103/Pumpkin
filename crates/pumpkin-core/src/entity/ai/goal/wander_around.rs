@@ -119,7 +119,7 @@ impl Goal for WanderAroundGoal {
         }
 
         // Every mob that carries a passenger is controlled by it.
-        if mob.get_entity().has_passengers() {
+        if mob.get_controlling_passenger().is_some() {
             return false;
         }
 
@@ -154,7 +154,7 @@ impl Goal for WanderAroundGoal {
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
         let idle = mob.is_navigator_idle();
-        !idle && !mob.get_entity().has_passengers()
+        !idle && mob.get_controlling_passenger().is_none()
     }
 
     fn start(&mut self, mob: &dyn Mob) {
