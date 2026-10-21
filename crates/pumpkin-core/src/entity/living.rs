@@ -4438,6 +4438,25 @@ impl LivingEntity {
         {
             self.set_last_hurt_by_mob(Some(attacker));
         }
+        if let Some(attacker) = cause {
+            if let Some(player) = attacker.get_player() {
+                self.last_hurt_by_player.store(Some(player.gameprofile.id));
+                self.last_hurt_by_player_memory_time
+                    .store(LAST_HURT_BY_PLAYER_MEMORY_TIME, Relaxed);
+            } else if attacker.get_entity().entity_type == &EntityType::WOLF
+                && let Some(wolf) = attacker.get_mob().and_then(Mob::as_tamable)
+                && wolf.is_tame()
+            {
+                let owner = wolf.get_owner();
+                self.last_hurt_by_player.store(owner);
+                let memory = if owner.is_some() {
+                    LAST_HURT_BY_PLAYER_MEMORY_TIME
+                } else {
+                    0
+                };
+                self.last_hurt_by_player_memory_time.store(memory, Relaxed);
+            }
+        }
         let config = &server.advanced_config.pvp;
 
         // Vanilla flashes only for a full hit, not the rest landing within the cooldown
@@ -4602,10 +4621,6 @@ impl LivingEntity {
                     CustomStatistic::DamageDealt as i32,
                     (dmg_to_health * 10.0).round() as i32,
                 );
-                self.last_hurt_by_player
-                    .store(Some(attacker_player.gameprofile.id));
-                self.last_hurt_by_player_memory_time
-                    .store(LAST_HURT_BY_PLAYER_MEMORY_TIME, Relaxed);
             }
         }
 
