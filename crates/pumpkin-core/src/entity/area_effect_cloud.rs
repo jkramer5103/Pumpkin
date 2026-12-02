@@ -6,6 +6,7 @@ use crate::{
     server::Server,
 };
 use pumpkin_data::effect::StatusEffect;
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::vector3::Vector3;
 
@@ -42,7 +43,7 @@ pub struct AreaEffectCloudEntity {
     pub age: Mutex<i32>,
     /// ticks between reapplications to the same entity
     pub reapplication_delay: Mutex<i32>,
-    /// map of `entity_id` -> ticks remaining until that entity can be affected again
+    /// Map of `entity_id` to the cloud age at which the entity can be affected again.
     pub reapplication_map: Mutex<HashMap<i32, i32>>,
     /// linear radius change per tick
     pub radius_on_tick: Mutex<f32>,
@@ -120,27 +121,49 @@ impl AreaEffectCloudEntity {
         Arc::new(cloud)
     }
 
-    /// Creates a Dragon's Breath cloud matching `DragonFireball.onHit`:
-    /// radius grows from `3.0` to `7.0` over `600` ticks and applies Instant Damage II.
+    /// Breath from a dragon fireball grows from 3 to 7 blocks and applies Instant Damage II.
     pub fn create_dragon_breath(entity: Entity, owner: Option<&Entity>) -> Arc<dyn EntityBase> {
+        let radius_per_tick = (Self::DRAGON_BREATH_END_RADIUS - Self::DRAGON_BREATH_RADIUS)
+            / Self::DRAGON_BREATH_DURATION as f32;
+        Self::create_dragon_cloud(
+            entity,
+            owner,
+            Self::DRAGON_BREATH_RADIUS,
+            Self::DRAGON_BREATH_DURATION,
+            radius_per_tick,
+            1,
+        )
+    }
+
+    /// A perched dragon's breath stays five blocks wide in radius and applies Instant Damage I.
+    pub fn create_sitting_dragon_breath(entity: Entity, owner: &Entity) -> Arc<dyn EntityBase> {
+        Self::create_dragon_cloud(entity, Some(owner), 5.0, 200, 0.0, 0)
+    }
+
+    fn create_dragon_cloud(
+        entity: Entity,
+        owner: Option<&Entity>,
+        radius: f32,
+        duration: i32,
+        radius_per_tick: f32,
+        amplifier: u8,
+    ) -> Arc<dyn EntityBase> {
         entity
             .no_physics
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        let radius_per_tick = (Self::DRAGON_BREATH_END_RADIUS - Self::DRAGON_BREATH_RADIUS)
-            / Self::DRAGON_BREATH_DURATION as f32;
         Arc::new(Self {
             entity,
             item_stack: Mutex::new(ItemStack::new(0, &pumpkin_data::item::Item::DRAGON_BREATH)),
             effects: Mutex::new(vec![(
                 &StatusEffect::INSTANT_DAMAGE,
                 1,
-                1,
+                amplifier,
                 false,
                 true,
                 true,
             )]),
-            radius: Mutex::new(Self::DRAGON_BREATH_RADIUS),
-            duration: Mutex::new(Self::DRAGON_BREATH_DURATION),
+            radius: Mutex::new(radius),
+            duration: Mutex::new(duration),
             age: Mutex::new(0),
             reapplication_delay: Mutex::new(20),
             reapplication_map: Mutex::new(HashMap::new()),
@@ -151,9 +174,43 @@ impl AreaEffectCloudEntity {
             owner: EntityReference::new(owner),
         })
     }
+
+    const fn has_expired(age: i32, wait_time: i32, duration: i32) -> bool {
+        duration != -1 && age - wait_time >= duration
+    }
+
+    fn tick_victims(victims: &mut HashMap<i32, i32>, age: i32) -> bool {
+        if age % 5 != 0 {
+            return false;
+        }
+        victims.retain(|_, next_application| age < *next_application);
+        true
+    }
+
+    fn effect_bounds(pos: Vector3<f64>, radius: f64) -> BoundingBox {
+        let height = f64::from(pumpkin_data::entity::EntityType::AREA_EFFECT_CLOUD.dimension[1]);
+        BoundingBox::new(
+            Vector3::new(pos.x - radius, pos.y, pos.z - radius),
+            Vector3::new(pos.x + radius, pos.y + height, pos.z + radius),
+        )
+    }
 }
 
 impl EntityBase for AreaEffectCloudEntity {
+    fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        self.owner.write_nbt(nbt, "Owner");
+    }
+
+    fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        self.owner.read_nbt(nbt, "Owner");
+    }
+
+    fn remove_custom_nbt(&self, removed: &[Box<str>]) {
+        if removed.iter().any(|key| &**key == "Owner") {
+            self.owner.clear();
+        }
+    }
+
     fn init_data_tracker(&self) {
         // Send initial radius and particle (color) so clients render correctly
         let radius = *self
@@ -257,33 +314,26 @@ impl EntityBase for AreaEffectCloudEntity {
     #[allow(clippy::too_many_lines)]
     #[allow(clippy::semicolon_outside_block)]
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
-        // Age & duration handling
-        {
+        let age = {
             let mut age = self
                 .age
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             *age += 1;
-            let duration = *self
-                .duration
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if *age > duration {
-                // Remove old entities
-                self.entity.remove();
-                return;
-            }
-        }
-
-        // Get current age and waiting period
-        let age = *self
-            .age
+            *age
+        };
+        let duration = *self
+            .duration
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let wait_time = *self
             .wait_time
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if Self::has_expired(age, wait_time, duration) {
+            self.entity.remove();
+            return;
+        }
 
         // When the waiting period ends, notify clients so they render full particles
         if age == wait_time && wait_time > 0 {
@@ -308,31 +358,30 @@ impl EntityBase for AreaEffectCloudEntity {
                 .radius_on_tick
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *radius = (*radius + delta).min(Self::MAX_RADIUS);
-            let current_radius = *radius;
-            if current_radius < Self::MINIMAL_RADIUS {
-                self.entity.remove();
-                return;
+            if delta != 0.0 {
+                *radius = (*radius + delta).min(Self::MAX_RADIUS);
+                let current_radius = *radius;
+                drop(radius);
+                if current_radius < Self::MINIMAL_RADIUS {
+                    self.entity.remove();
+                    return;
+                }
+                self.entity.set_synced_data(
+                    pumpkin_data::tracked_data::area_effect_cloud::RADIUS,
+                    current_radius,
+                );
             }
-
-            // Send new radius
-            drop(radius);
-            self.entity.set_synced_data(
-                pumpkin_data::tracked_data::area_effect_cloud::RADIUS,
-                current_radius,
-            );
         }
 
-        // Tick down reapplication map
+        // Vanilla samples new and returning victims every five ticks.
         {
             let mut map = self
                 .reapplication_map
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.retain(|_, v| {
-                *v -= 1;
-                *v > 0
-            });
+            if !Self::tick_victims(&mut map, age) {
+                return;
+            }
         }
 
         // Apply effects to nearby entities if eligible
@@ -341,9 +390,7 @@ impl EntityBase for AreaEffectCloudEntity {
             .radius
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) as f64;
-        let min = Vector3::new(pos.x - r, pos.y - r, pos.z - r);
-        let max = Vector3::new(pos.x + r, pos.y + r, pos.z + r);
-        let aabb = BoundingBox::new(min, max);
+        let aabb = Self::effect_bounds(pos, r);
         let world = self.entity.world.load();
 
         let mut candidates = world.get_entities_at_box(&aabb);
@@ -388,15 +435,9 @@ impl EntityBase for AreaEffectCloudEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 as f64;
             let pos_e = cand_clone.get_entity().pos.load();
-            let dx = pos_e.x - pos.x;
-            let dy = pos_e.y - pos.y;
-            let dz = pos_e.z - pos.z;
-            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-            if dist > radius_f {
+            if pos.squared_distance_to_vec_xz(pos_e) > radius_f * radius_f {
                 continue;
             }
-
-            let scale = 1.0f32 - (dist as f32 / radius_f as f32);
 
             // Decide whether this contact will actually apply an effect
             let effs_clone = self
@@ -437,7 +478,7 @@ impl EntityBase for AreaEffectCloudEntity {
                 crate::item::potion::PotionContents::apply_effects_to(
                     living,
                     effs_clone,
-                    scale,
+                    1.0,
                     crate::item::potion::PotionApplicationSource::AreaEffectCloud,
                     Some(crate::entity::living::EffectSource {
                         direct: self,
@@ -455,7 +496,7 @@ impl EntityBase for AreaEffectCloudEntity {
             self.reapplication_map
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(ent_id, delay);
+                .insert(ent_id, age + delay);
 
             // Apply radius-on-use (shrink)
             let radius_on_use = *self
@@ -515,5 +556,76 @@ impl EntityBase for AreaEffectCloudEntity {
 
     fn cast_any(&self) -> &dyn std::any::Any {
         self
+    }
+}
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::AreaEffectCloudEntity;
+    use pumpkin_util::math::{boundingbox::BoundingBox, vector3::Vector3};
+
+    #[test]
+    fn cloud_samples_new_and_returning_victims_on_five_tick_boundaries() {
+        // A victim enters an already active cloud at age 21, between samples.
+        for (delay, expected) in [(20, vec![25, 45, 65]), (7, vec![25, 35, 45, 55, 65])] {
+            let mut victims = HashMap::new();
+            let mut contacts = Vec::new();
+            for age in 21..=65 {
+                if AreaEffectCloudEntity::tick_victims(&mut victims, age)
+                    && !victims.contains_key(&1)
+                {
+                    contacts.push(age);
+                    victims.insert(1, age + delay);
+                }
+            }
+            assert_eq!(contacts, expected);
+        }
+    }
+
+    #[test]
+    fn cloud_contact_requires_vertical_hitbox_overlap() {
+        let bounds = AreaEffectCloudEntity::effect_bounds(Vector3::new(8.0, 80.0, 3.0), 5.0);
+        for (min_y, max_y, expected) in [
+            (80.0, 81.3, true),
+            (80.5, 81.8, false),
+            (82.0, 83.3, false),
+            (78.0, 79.3, false),
+            (78.7, 80.0, false),
+            (79.0, 80.3, true),
+        ] {
+            let victim =
+                BoundingBox::new(Vector3::new(7.5, min_y, 2.5), Vector3::new(8.5, max_y, 3.5));
+            assert_eq!(bounds.intersects(&victim), expected, "{min_y}..{max_y}");
+        }
+    }
+
+    #[test]
+    fn cloud_duration_starts_after_wait_time_and_expires_at_the_boundary() {
+        // Sitting dragon flames have a 20-tick wait and a 200-tick duration.
+        for age in [0, 19, 20, 200, 219] {
+            assert!(!AreaEffectCloudEntity::has_expired(age, 20, 200));
+        }
+        for age in [220, 221, 600] {
+            assert!(AreaEffectCloudEntity::has_expired(age, 20, 200));
+        }
+        assert!(!AreaEffectCloudEntity::has_expired(19, 0, 20));
+        assert!(AreaEffectCloudEntity::has_expired(20, 0, 20));
+        assert!(!AreaEffectCloudEntity::has_expired(21, 20, 2));
+        assert!(AreaEffectCloudEntity::has_expired(22, 20, 2));
+    }
+
+    #[test]
+    fn zero_duration_cloud_expires_when_wait_time_ends() {
+        assert!(!AreaEffectCloudEntity::has_expired(19, 20, 0));
+        assert!(AreaEffectCloudEntity::has_expired(20, 20, 0));
+    }
+
+    #[test]
+    fn indefinite_cloud_does_not_expire_from_age() {
+        for age in [0, 19, 20, 220, 600, i32::MAX] {
+            assert!(!AreaEffectCloudEntity::has_expired(age, 20, -1));
+            assert!(!AreaEffectCloudEntity::has_expired(age, 0, -1));
+        }
     }
 }
