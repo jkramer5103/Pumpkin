@@ -230,6 +230,61 @@ pub(super) async fn test_water_falls_downward_into_basin(
     Ok(())
 }
 
+pub(super) async fn test_scheduled_fluid_ticks_require_exact_type(
+    test: GameTestContext,
+) -> GameTestResult<()> {
+    test.set_dimensions(6, 4, 3).await?;
+    test.build_floor(6, 3, &Block::STONE).await?;
+    let lava = BlockPos::new(1, 2, 1);
+    let water = BlockPos::new(4, 2, 1);
+    for wall in [
+        lava.north(),
+        lava.east(),
+        lava.south(),
+        lava.west(),
+        water.north(),
+        water.south(),
+        water.west(),
+    ] {
+        test.set_block_default(&wall, &Block::STONE).await?;
+        test.set_block_default(&wall.down(), &Block::STONE).await?;
+    }
+    test.set_block_default(&water.east().down(), &Block::STONE)
+        .await?;
+
+    test.start_sequence()
+        .then_execute(move |test| async move {
+            test.set_block_default(&lava, &Block::WATER).await?;
+            let mut flowing =
+                pumpkin_data::block_properties::WaterLikeProperties::default(&Block::WATER);
+            flowing.level = 1;
+            test.set_block(&water, flowing.to_state_id(&Block::WATER))
+                .await
+        })
+        .then_idle(3)
+        .then_execute(move |test| async move {
+            test.set_block_default(&lava, &Block::LAVA).await?;
+            test.set_block_default(&water, &Block::WATER).await?;
+            test.set_block_default(&water.east(), &Block::STONE).await
+        })
+        .then_idle(3)
+        .then_execute(move |test| async move {
+            test.assert_block_present(&lava.down(), &Block::AIR).await?;
+            test.assert_block_present(&water.down(), &Block::AIR).await
+        })
+        .then_idle(3)
+        .then_execute(move |test| async move {
+            test.assert_block_present(&water.down(), &Block::WATER)
+                .await
+        })
+        .then_idle(25)
+        .then_execute(move |test| async move {
+            test.assert_block_present(&lava.down(), &Block::LAVA).await
+        })
+        .then_succeed();
+    Ok(())
+}
+
 pub(super) async fn test_lava_meets_flowing_water_forms_cobblestone(
     test: GameTestContext,
 ) -> GameTestResult<()> {

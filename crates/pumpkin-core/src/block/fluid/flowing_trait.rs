@@ -114,9 +114,14 @@ pub trait FlowingFluid: Send + Sync {
                 if new_state_id != current_block_state_id {
                     world.set_block_state(block_pos, new_state_id, BlockFlags::NOTIFY_ALL);
 
-                    // Schedule next tick for this position
+                    // The updated state can be a source instead of a flowing variant.
                     let tick_delay = self.get_flow_speed(world);
-                    world.schedule_fluid_tick(fluid, *block_pos, tick_delay, TickPriority::Normal);
+                    world.schedule_fluid_tick(
+                        Fluid::of_block_state(new_state_id),
+                        *block_pos,
+                        tick_delay,
+                        TickPriority::Normal,
+                    );
                 }
 
                 // Use the new state for spreading

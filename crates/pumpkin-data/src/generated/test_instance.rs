@@ -546,6 +546,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
         "pumpkin:scaffolding_distance_and_collapse" => Some(include_str!(
             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/scaffolding_distance_and_collapse.json"
         )),
+        "pumpkin:scheduled_fluid_ticks_require_exact_type" => Some(include_str!(
+            "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/scheduled_fluid_ticks_require_exact_type.json"
+        )),
         "pumpkin:shearing_tool_loot_and_item_events" => Some(include_str!(
             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/shearing_tool_loot_and_item_events.json"
         )),
@@ -889,6 +892,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
         "pumpkin:referenced_environment",
         "pumpkin:replaced_dispenser_does_not_tick_dropper",
         "pumpkin:scaffolding_distance_and_collapse",
+        "pumpkin:scheduled_fluid_ticks_require_exact_type",
         "pumpkin:shearing_tool_loot_and_item_events",
         "pumpkin:shulker_box_open_blocked",
         "pumpkin:sign_authorization_click_commands_and_applicators",
