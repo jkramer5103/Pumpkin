@@ -1281,7 +1281,8 @@ impl DispenserBlock {
         };
 
         let target = Self::target_position(ctx);
-        if !ctx.world.get_block_state(&target).replaceable()
+        let target_state = ctx.world.get_block_state(&target);
+        if !target_state.replaceable()
             || BlockRegistry::has_blocking_entity_in_box(
                 ctx.world,
                 &BoundingBox::from_block(&target),
@@ -1297,9 +1298,19 @@ impl DispenserBlock {
             Facing::Up
         };
 
+        if ctx
+            .world
+            .set_block_state_if(
+                &target,
+                props.to_state_id(block),
+                BlockFlags::NOTIFY_ALL,
+                |state| state == target_state.id,
+            )
+            .is_none()
+        {
+            return false;
+        }
         let placed = item.split(1);
-        ctx.world
-            .set_block_state(&target, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
         if let Some(block_entity) = ctx.world.get_block_entity(&target) {
             block_entity.apply_item_components(&placed);
         }
