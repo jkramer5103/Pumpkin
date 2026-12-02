@@ -1,7 +1,10 @@
 use pumpkin_data::{Block, BlockState, block_properties::OakFenceLikeProperties};
 use pumpkin_util::{math::position::BlockPos, random::RandomGenerator};
 
-use crate::generation::proto_chunk::GenerationCache;
+use crate::generation::{
+    positions::{MAX_COLUMN_HEIGHT, MIN_HEIGHT},
+    proto_chunk::GenerationCache,
+};
 use crate::{generation::section_coords, world::WorldPortalExt};
 
 pub struct EndSpikeFeature {
@@ -38,11 +41,11 @@ impl Spike {
     pub const fn top_bounding_box(&self) -> (f64, f64, f64, f64, f64, f64) {
         (
             (self.center_x - self.radius) as f64,
-            0.0,
+            MIN_HEIGHT as f64,
             (self.center_z - self.radius) as f64,
-            (self.center_x + self.radius) as f64 + 1.0,
-            256.0,
-            (self.center_z + self.radius) as f64 + 1.0,
+            (self.center_x + self.radius) as f64,
+            MAX_COLUMN_HEIGHT as f64,
+            (self.center_z + self.radius) as f64,
         )
     }
 }
@@ -231,6 +234,101 @@ impl EndSpikeFeature {
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Spike;
+    use pumpkin_data::entity::EntityType;
+    use pumpkin_util::math::{
+        boundingbox::{BoundingBox, EntityDimensions},
+        vector3::Vector3,
+    };
+
+    #[test]
+    fn pillar_query_excludes_crystals_touching_positive_edges() {
+        let spike = Spike {
+            center_x: 42,
+            center_z: -25,
+            radius: 3,
+            height: 85,
+            guarded: false,
+        };
+        let (min_x, min_y, min_z, max_x, max_y, max_z) = spike.top_bounding_box();
+        let bounds = BoundingBox::new(
+            Vector3::new(min_x, min_y, min_z),
+            Vector3::new(max_x, max_y, max_z),
+        );
+        let crystal = &EntityType::END_CRYSTAL;
+        let dimensions = EntityDimensions::new(
+            crystal.dimension[0],
+            crystal.dimension[1],
+            crystal.eye_height,
+        );
+        // Vanilla respawn-abort observations: overlap resets the crystal, touch does not.
+        for (x, z, reset) in [
+            (45.5, -24.5, true),
+            (45.999, -24.5, true),
+            (46.0, -24.5, false),
+            (46.001, -24.5, false),
+            (46.999, -24.5, false),
+            (47.0, -24.5, false),
+            (42.5, -21.5, true),
+            (42.5, -21.001, true),
+            (42.5, -21.0, false),
+            (42.5, -20.999, false),
+            (42.5, -20.001, false),
+            (42.5, -20.0, false),
+        ] {
+            let crystal_box = BoundingBox::new_from_pos(x, 120.0, z, &dimensions);
+            assert_eq!(
+                bounds.intersects(&crystal_box),
+                reset,
+                "crystal at {x}, {z}"
+            );
+        }
+    }
+
+    #[test]
+    fn pillar_query_resets_crystals_across_global_height_limits() {
+        let spike = Spike {
+            center_x: 42,
+            center_z: 0,
+            radius: 2,
+            height: 79,
+            guarded: false,
+        };
+        let (min_x, min_y, min_z, max_x, max_y, max_z) = spike.top_bounding_box();
+        let bounds = BoundingBox::new(
+            Vector3::new(min_x, min_y, min_z),
+            Vector3::new(max_x, max_y, max_z),
+        );
+        let crystal = &EntityType::END_CRYSTAL;
+        let dimensions = EntityDimensions::new(
+            crystal.dimension[0],
+            crystal.dimension[1],
+            crystal.eye_height,
+        );
+        // End crystals can remain outside the dimension's block placement range.
+        for (y, reset) in [
+            (-2034.0, false),
+            (-2033.999, true),
+            (-4.0, true),
+            (-2.0, true),
+            (-1.999, true),
+            (0.0, true),
+            (255.999, true),
+            (256.0, true),
+            (300.0, true),
+            (2030.999, true),
+            (2031.0, false),
+            (2031.001, false),
+            (2032.0, false),
+        ] {
+            let crystal_box = BoundingBox::new_from_pos(42.5, y, 0.5, &dimensions);
+            assert_eq!(bounds.intersects(&crystal_box), reset, "crystal at Y={y}");
         }
     }
 }
