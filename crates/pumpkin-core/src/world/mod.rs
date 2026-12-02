@@ -6431,6 +6431,16 @@ impl World {
             None
         };
 
+        if expected.is_none() {
+            // Level.destroyBlock broadcasts the old state even when replacing a fluid with itself.
+            self.broadcast_destroy_block_particles(
+                position,
+                broken_block_state.id,
+                WorldEvent::ParticlesAndSoundDestroyBlock,
+                cause,
+            );
+        }
+
         let tool = cause.map(|player| player.inventory().held_item());
         if !flags.contains(BlockFlags::SKIP_DROPS) {
             let params = crate::world::loot::LootContextParameters {
@@ -6471,26 +6481,32 @@ impl World {
         {
             entity.on_player_destroyed(self, broken_state_id, player, &tool);
         }
-        self.broadcast_destroy_block_particles(position, broken_state_id, new_state_id, cause);
+        if expected.is_some() && broken_state_id != new_state_id {
+            self.broadcast_destroy_block_particles(
+                position,
+                broken_state_id,
+                WorldEvent::ParticlesDestroyBlock,
+                cause,
+            );
+        }
 
-        Some(broken_state_id)
+        (broken_state_id != new_state_id).then_some(broken_state_id)
     }
 
     fn broadcast_destroy_block_particles(
         &self,
         position: &BlockPos,
         broken_state_id: BlockStateId,
-        new_state_id: BlockStateId,
+        event: WorldEvent,
         cause: Option<&Arc<Player>>,
     ) {
         let broken_block = Block::from_state_id(broken_state_id);
         if !broken_block.is_air()
-            && broken_state_id != new_state_id
             && broken_block != &Block::FIRE
             && broken_block != &Block::SOUL_FIRE
         {
             let je_packet = CWorldEvent::new(
-                WorldEvent::ParticlesDestroyBlock as i32,
+                event as i32,
                 *position,
                 broken_state_id.as_u16().into(),
                 false,
