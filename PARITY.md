@@ -30,13 +30,15 @@ The branch starts from Pumpkin upstream `ffd5fbe54`. Tests use the official Mine
 | A dispenser keeps its shulker box when a boat obstructs placement. Pumpkin placed the box through the boat and consumed it. | `869531a50` |
 | A rejected shulker box placement at the build ceiling leaves the box in the dispenser. Pumpkin consumed the box without placing it. | `a82a43555` |
 | A queued block tick only runs on the block type that scheduled it. Replacing a primed dispenser with a dropper caused an extra, early ejection in Pumpkin. | `207e271a4` |
+| A queued fluid tick only runs on its exact fluid type. Pumpkin ran a queued water tick on replacement lava, and a queued flowing-water tick on replacement still water. | `ba8e2a6f1` |
 
 ## Known unfixed differences
 
-- A queued water tick can run on replacement lava. In an exact-step Java 26.3 comparison, both servers replaced a water source with lava after step three. At step five Pumpkin had flowing lava below the source while vanilla still had air.
 - Mixed floor/wall support can select a different attachment for player-placed skulls. Java 26.3 iterates the placement candidates in two phases. Pumpkin's shared skull placement does a single pass. Ordinary wall attachment and Wither construction use the current placement implementation.
 
 ## Verification
+
+Live Java 26.3 comparisons confirmed that blocked and out-of-height shulker boxes stay in the dispenser, and that a replacement dropper retains two items through the original dispenser's tick. Lava replacing water after step three remained still through step 32 and spread at step 33. A still-water replacement ignored the old flowing-water tick at step five and spread at step eight.
 
 The local Java and Pumpkin replay matched 44 observations across 162 commands. It checked the execute anchor, selector NBT and scoreboard matching, wrapped rotations, five-tick water flow, obstructed armor stand dispensing, Wither effect rejection, Nether Star age, and dispenser-built Withers. Dragon checks covered a command-summoned dragon, synthetic zero-health corpses with NoAI enabled and disabled, and one tick of dry-air fireball motion.
 
@@ -47,7 +49,7 @@ The full dragon respawn ritual, bossbar audience transitions, projectile attribu
 ## Next candidates
 
 - Dispenser container updates under repeated pulses, including pulses near chunk borders.
-- Redstone and fluid scheduling across chunk borders and save/reload.
+- Scheduled redstone and fluid ticks in loaded chunks outside simulation range, including the first eligible tick after moving closer or reloading a chunk.
 - Shield, knockback and damage attribution cases that affect ordinary combat.
 
 ## Historical changes superseded during import
