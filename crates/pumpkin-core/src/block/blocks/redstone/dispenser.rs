@@ -8,7 +8,7 @@ use crate::block::blocks::carved_pumpkin::can_spawn_golem;
 use crate::block::blocks::redstone::block_receives_redstone_power;
 use crate::block::blocks::redstone::rails::rails_tag_shape;
 use crate::block::blocks::tnt::TNTBlock;
-use crate::block::blocks::wither_skull::find_wither_pattern;
+use crate::block::blocks::wither_skull::WitherSkeletonSkullBlock;
 use crate::block::registry::BlockActionResult;
 use crate::block::{
     BlockBehaviour, GetComparatorOutputArgs, GetScreenHandlerFactoryArgs, NormalUseArgs,
@@ -1263,7 +1263,7 @@ impl DispenserBlock {
 
         let summons_mob = ctx.world.get_block_state(&target).is_air()
             && if block == &Block::WITHER_SKELETON_SKULL {
-                find_wither_pattern(ctx.world, &target).is_some()
+                WitherSkeletonSkullBlock::can_spawn_mob(ctx.world, &target)
             } else {
                 can_spawn_golem(ctx.world, &target)
             };
