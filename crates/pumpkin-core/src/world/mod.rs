@@ -6403,7 +6403,7 @@ impl World {
             None
         };
 
-        if expected.is_none() {
+        if cause.is_none() {
             // Level.destroyBlock broadcasts the old state even when replacing a fluid with itself.
             self.broadcast_destroy_block_particles(
                 position,
@@ -6453,7 +6453,7 @@ impl World {
         {
             entity.on_player_destroyed(self, broken_state_id, player, &tool);
         }
-        if expected.is_some() && broken_state_id != new_state_id {
+        if cause.is_some() && broken_state_id != new_state_id {
             self.broadcast_destroy_block_particles(
                 position,
                 broken_state_id,
