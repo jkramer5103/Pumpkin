@@ -230,14 +230,18 @@ pub(super) async fn test_dispenser_armor_stand_spawns_entity(
         .await?;
     test.set_container_item(&disp, 0, "minecraft:armor_stand", 1)
         .await?;
-    test.set_block_default(&BlockPos::new(1, 2, 1), &Block::REDSTONE_BLOCK)
+    let target = disp.east();
+    // Vanilla still places the stand when its head overlaps a solid block.
+    test.set_block_default(&target.up(), &Block::STONE).await?;
+    test.set_block_default(&disp.up(), &Block::REDSTONE_BLOCK)
         .await?;
 
     test.start_sequence()
         .then_idle(5)
         .then_execute(move |test| async move {
             test.assert_container_empty(&disp).await?;
-            test.assert_entity_present("minecraft:armor_stand").await
+            test.assert_entity_present_at("minecraft:armor_stand", &target)
+                .await
         })
         .then_succeed();
     Ok(())

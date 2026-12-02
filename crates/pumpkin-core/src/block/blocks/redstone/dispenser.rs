@@ -330,10 +330,7 @@ impl DispenserBlock {
                 Self::drop_item(ctx, item);
             }
         } else if item.item.id == Item::ARMOR_STAND.id {
-            // Armor stands
-            if !Self::dispense_armor_stand(ctx, item) {
-                Self::drop_item(ctx, item);
-            }
+            Self::dispense_armor_stand(ctx, item);
         } else if item.item.id == Item::TNT.id {
             // TNT
             Self::dispense_tnt(ctx, item);
@@ -558,35 +555,26 @@ impl DispenserBlock {
         true
     }
 
-    fn dispense_armor_stand(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
-        let target = Self::target_position(ctx);
-        let spawn_pos = target.to_f64();
-        let dimensions = EntityDimensions::new(
-            EntityType::ARMOR_STAND.dimension[0],
-            EntityType::ARMOR_STAND.dimension[1],
-            EntityType::ARMOR_STAND.eye_height,
-        );
-        if !Self::has_room_for(ctx, spawn_pos, &dimensions) {
-            return false;
+    fn dispense_armor_stand(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
+        let target = Self::target_position(ctx).to_f64();
+        let spawn_pos = target + Vector3::new(0.5, 0.0, 0.5);
+        // Vanilla Direction.toYRot uses horizontal indices, with -1 for either vertical direction.
+        let yaw = match ctx.facing {
+            BlockDirection::South => 0.0,
+            BlockDirection::West => 90.0,
+            BlockDirection::North => 180.0,
+            BlockDirection::East | BlockDirection::Up | BlockDirection::Down => 270.0,
+        };
+        let entity = Entity::new(ctx.world.clone(), spawn_pos, &EntityType::ARMOR_STAND);
+        entity.set_rotation(yaw, 0.0);
+
+        let armor_stand = Arc::new(ArmorStandEntity::new(entity));
+        crate::item::items::spawn_egg::apply_entity_variant(item, armor_stand.as_ref(), None);
+        if ctx.world.spawn_entity(armor_stand) {
+            item.decrement(1);
         }
 
-        let dispensed = item.split(1);
-        let facing = to_normal(ctx.facing);
-        let entity = Entity::new(ctx.world.clone(), spawn_pos, &EntityType::ARMOR_STAND);
-        entity.set_rotation(facing.x.atan2(facing.z) as f32 * 57.295_776, 0.0);
-
-        ctx.world.play_sound(
-            Sound::EntityArmorStandPlace,
-            SoundCategory::Blocks,
-            &spawn_pos,
-        );
-        let armor_stand = Arc::new(ArmorStandEntity::new(entity));
-        crate::item::items::spawn_egg::apply_entity_variant(&dispensed, armor_stand.as_ref(), None);
-        ctx.world.spawn_entity(armor_stand);
-
-        ctx.world
-            .sync_world_event(WorldEvent::SoundDispenserDispense, *ctx.position, 0);
-        true
+        Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
     }
 
     fn dispense_sulfur_cube_block(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
