@@ -139,6 +139,12 @@ impl PotionContents {
         effect_source: Option<EffectSource<'_>>,
         entity_source: Option<&dyn crate::entity::EntityBase>,
     ) {
+        // Tipped arrows add effects through WitherBoss.addEffect, including instant effects.
+        if source == PotionApplicationSource::Arrow
+            && target.entity.entity_type == &pumpkin_data::entity::EntityType::WITHER
+        {
+            return;
+        }
         for (effect_type, duration, amplifier, ambient, show_particles, show_icon) in effects {
             // Like vanilla, instant effects are applied once and never added to the active
             // effects, where they would linger.

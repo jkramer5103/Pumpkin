@@ -1578,6 +1578,9 @@ impl LivingEntity {
     }
 
     pub fn add_effect_with_source(&self, effect: Effect, source: Option<&dyn EntityBase>) -> bool {
+        if self.entity.entity_type == &EntityType::WITHER {
+            return false;
+        }
         if !self.can_be_affected(&effect) {
             return false;
         }
