@@ -21,7 +21,7 @@ const DANGEROUS_INERTIA: f64 = 0.73;
 fn normalize_shot_direction(direction: Vector3<f64>) -> Vector3<f64> {
     let length = direction.length();
     // Vanilla Vec3.normalize widens its float cutoff to a double.
-    if length < f64::from(1.0e-5_f32) {
+    if length < f64::from(1.0e-5f32) {
         Vector3::new(0.0, 0.0, 0.0)
     } else {
         direction / length
