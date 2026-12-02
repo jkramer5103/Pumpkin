@@ -27,9 +27,13 @@ The branch starts from Pumpkin upstream `ffd5fbe54`. Tests use the official Mine
 | The Java dragon fireball widens float inertia to double. Pumpkin used double literals, which changed the exact position and motion after one tick. | `3f430c07e` |
 | Wither skulls retain sufficiently close aim vectors and the shooter's initial rotation. A lethal direct hit heals the shooter before the victim's death animation ends. Pumpkin could lose close aim and treated the dying victim as alive. | `f9fc4e579` |
 | Wither combat uses the ranged and flying goals with boss-specific attack rules. Bossbars follow entity tracking and stay through the death animation. The Nether Star spawns at the boss with a ten-minute lifetime. Pumpkin used separate main-head firing, proximity bossbars and an ordinary item lifetime. | `a97fa9a6a` |
+| A dispenser keeps its shulker box when a boat obstructs placement. Pumpkin placed the box through the boat and consumed it. | `869531a50` |
+| A rejected shulker box placement at the build ceiling leaves the box in the dispenser. Pumpkin consumed the box without placing it. | `a82a43555` |
+| A queued block tick only runs on the block type that scheduled it. Replacing a primed dispenser with a dropper caused an extra, early ejection in Pumpkin. | `207e271a4` |
 
 ## Known unfixed differences
 
+- A queued water tick can run on replacement lava. In an exact-step Java 26.3 comparison, both servers replaced a water source with lava after step three. At step five Pumpkin had flowing lava below the source while vanilla still had air.
 - Mixed floor/wall support can select a different attachment for player-placed skulls. Java 26.3 iterates the placement candidates in two phases. Pumpkin's shared skull placement does a single pass. Ordinary wall attachment and Wither construction use the current placement implementation.
 
 ## Verification
@@ -42,7 +46,7 @@ The full dragon respawn ritual, bossbar audience transitions, projectile attribu
 
 ## Next candidates
 
-- Dispenser failure behavior and container updates under repeated pulses.
+- Dispenser container updates under repeated pulses, including pulses near chunk borders.
 - Redstone and fluid scheduling across chunk borders and save/reload.
 - Shield, knockback and damage attribution cases that affect ordinary combat.
 
