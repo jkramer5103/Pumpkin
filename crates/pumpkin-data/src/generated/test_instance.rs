@@ -213,6 +213,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
         "pumpkin:dispenser_shears_harvest_full_beehive" => Some(include_str!(
             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/dispenser_shears_harvest_full_beehive.json"
         )),
+        "pumpkin:dispenser_shulker_box_respects_entity_obstruction" => Some(include_str!(
+            "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/dispenser_shulker_box_respects_entity_obstruction.json"
+        )),
         "pumpkin:dispenser_tnt_spawns_primed_tnt" => Some(include_str!(
             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/dispenser_tnt_spawns_primed_tnt.json"
         )),
@@ -772,6 +775,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
         "pumpkin:dispenser_minecart_places_on_rail",
         "pumpkin:dispenser_powder_snow_bucket_places_and_picks_up",
         "pumpkin:dispenser_shears_harvest_full_beehive",
+        "pumpkin:dispenser_shulker_box_respects_entity_obstruction",
         "pumpkin:dispenser_tnt_spawns_primed_tnt",
         "pumpkin:door_breaking_lower_removes_upper",
         "pumpkin:doors_trapdoors_fence_gates_redstone",

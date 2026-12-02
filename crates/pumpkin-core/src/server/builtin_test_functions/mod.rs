@@ -119,6 +119,7 @@ pub fn ensure_builtin_test_functions_registered() {
         register_test_function("pumpkin:piston_and_sticky_piston", pistons::test_piston_and_sticky_piston);
         register_test_function("pumpkin:dispenser_and_dropper", dispensers_and_crafters::test_dispenser_and_dropper);
         register_test_function("pumpkin:dispenser_honeycomb_beehive_and_shulker", dispenser_utilities::test_dispenser_honeycomb_beehive_and_shulker);
+        register_test_function("pumpkin:dispenser_shulker_box_respects_entity_obstruction", dispenser_utilities::test_dispenser_shulker_box_respects_entity_obstruction);
         register_test_function("pumpkin:crafter_crafts_into_chest", dispensers_and_crafters::test_crafter_crafts_into_chest);
         register_test_function("pumpkin:crafter_dispenses_crafting_remainders", dispensers_and_crafters::test_crafter_dispenses_crafting_remainders);
         register_test_function("pumpkin:doors_trapdoors_fence_gates_redstone", doors_and_gates::test_doors_trapdoors_fence_gates_redstone);

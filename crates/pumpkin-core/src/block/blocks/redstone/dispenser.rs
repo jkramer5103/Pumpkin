@@ -9,7 +9,7 @@ use crate::block::blocks::redstone::block_receives_redstone_power;
 use crate::block::blocks::redstone::rails::rails_tag_shape;
 use crate::block::blocks::tnt::TNTBlock;
 use crate::block::blocks::wither_skull::WitherSkeletonSkullBlock;
-use crate::block::registry::BlockActionResult;
+use crate::block::registry::{BlockActionResult, BlockRegistry};
 use crate::block::{
     BlockBehaviour, GetComparatorOutputArgs, GetScreenHandlerFactoryArgs, NormalUseArgs,
     OnNeighborUpdateArgs, OnPlaceArgs, OnScheduledTickArgs, PlacedArgs,
@@ -1281,7 +1281,12 @@ impl DispenserBlock {
         };
 
         let target = Self::target_position(ctx);
-        if !ctx.world.get_block_state(&target).replaceable() {
+        if !ctx.world.get_block_state(&target).replaceable()
+            || BlockRegistry::has_blocking_entity_in_box(
+                ctx.world,
+                &BoundingBox::from_block(&target),
+            )
+        {
             return false;
         }
 

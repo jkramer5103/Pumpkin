@@ -5,7 +5,7 @@ use pumpkin_data::{
     },
 };
 use pumpkin_gametest::{GameTestContext, GameTestResult};
-use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 
 pub(super) async fn test_dispenser_honeycomb_beehive_and_shulker(
     test: GameTestContext,
@@ -92,6 +92,44 @@ pub(super) async fn test_dispenser_honeycomb_beehive_and_shulker(
             test.assert_block_present(&shulker_pos, &Block::SHULKER_BOX)
                 .await?;
             test.assert_container_empty(&shulker_dispenser).await
+        })
+        .then_succeed();
+    Ok(())
+}
+
+pub(super) async fn test_dispenser_shulker_box_respects_entity_obstruction(
+    test: GameTestContext,
+) -> GameTestResult<()> {
+    test.set_dimensions(5, 4, 6).await?;
+    test.build_floor(5, 6, &Block::STONE).await?;
+    let blocked = BlockPos::new(1, 1, 1);
+    let clear = BlockPos::new(1, 1, 4);
+    let mut props = DispenserLikeProperties::default(&Block::DISPENSER);
+    props.facing = Facing::Up;
+    let state = props.to_state_id(&Block::DISPENSER);
+
+    test.spawn_entity("minecraft:oak_boat", Vector3::new(1.5, 2.0, 1.5))
+        .await?;
+    test.spawn_entity("minecraft:marker", Vector3::new(1.5, 2.0, 4.5))
+        .await?;
+    for dispenser in [blocked, clear] {
+        test.set_block(&dispenser, state).await?;
+        test.set_container_item(&dispenser, 0, "minecraft:purple_shulker_box", 1)
+            .await?;
+        test.set_block_default(&dispenser.west(), &Block::REDSTONE_BLOCK)
+            .await?;
+    }
+
+    test.start_sequence()
+        .then_idle(5)
+        .then_execute(move |test| async move {
+            test.assert_block_present(&blocked.up(), &Block::AIR)
+                .await?;
+            test.assert_container_contains_count(&blocked, "minecraft:purple_shulker_box", 1)
+                .await?;
+            test.assert_block_present(&clear.up(), &Block::PURPLE_SHULKER_BOX)
+                .await?;
+            test.assert_container_empty(&clear).await
         })
         .then_succeed();
     Ok(())
