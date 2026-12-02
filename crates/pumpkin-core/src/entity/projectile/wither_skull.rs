@@ -18,6 +18,16 @@ use crate::{
 /// A dangerous skull keeps less of its speed each tick.
 const DANGEROUS_INERTIA: f64 = 0.73;
 
+fn normalize_shot_direction(direction: Vector3<f64>) -> Vector3<f64> {
+    let length = direction.length();
+    // Vanilla Vec3.normalize widens its float cutoff to a double.
+    if length < f64::from(1.0e-5_f32) {
+        Vector3::new(0.0, 0.0, 0.0)
+    } else {
+        direction / length
+    }
+}
+
 pub struct WitherSkullEntity {
     pub thrown: HurtingProjectile,
     pub dangerous: AtomicBool,
@@ -50,7 +60,10 @@ impl WitherSkullEntity {
             ThrownItemEntity::owned(entity, shooter, 0.0),
             HurtingProjectile::DEFAULT_ACCELERATION_POWER,
         );
-        thrown.assign_directional_movement(direction);
+        thrown.assign_directional_movement(normalize_shot_direction(direction));
+        thrown
+            .entity
+            .set_rotation(shooter.yaw.load() % 360.0, shooter.pitch.load());
         Self {
             thrown,
             dangerous: AtomicBool::new(dangerous),
@@ -94,9 +107,7 @@ impl EntityBase for WitherSkullEntity {
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.thrown.read_nbt(nbt);
-        if let Some(dangerous) = nbt.get_bool("dangerous") {
-            self.dangerous.store(dangerous, Ordering::Relaxed);
-        }
+        self.set_dangerous(nbt.get_bool("dangerous").unwrap_or(false));
     }
 
     fn init_data_tracker(&self) {
@@ -156,7 +167,11 @@ impl EntityBase for WitherSkullEntity {
                     Some(self),
                     Some(owner.as_ref()),
                 );
-                if hurt && !entity.get_entity().is_alive() {
+                let target_alive = entity.get_living_entity().map_or_else(
+                    || entity.get_entity().is_alive(),
+                    crate::entity::living::LivingEntity::is_alive,
+                );
+                if hurt && !target_alive {
                     living_owner.heal(5.0);
                 }
                 hurt
@@ -196,6 +211,25 @@ impl EntityBase for WitherSkullEntity {
             self.get_entity().pos.load(),
             1.0,
             ExplosionInteraction::Mob,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_close_shots_with_the_vanilla_cutoff() {
+        let direction = Vector3::new(0.0, 0.0, -0.0001);
+        assert_eq!(
+            normalize_shot_direction(direction),
+            Vector3::new(0.0, 0.0, -1.0)
+        );
+        let below_cutoff = Vector3::new(0.0, 0.0, -0.000001);
+        assert_eq!(
+            normalize_shot_direction(below_cutoff),
+            Vector3::new(0.0, 0.0, 0.0)
         );
     }
 }
