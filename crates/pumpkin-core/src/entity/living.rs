@@ -563,6 +563,14 @@ impl LivingEntity {
         self.hurt_cooldown.load(Relaxed) > HURT_DURATION
     }
 
+    pub fn remaining_hurt_animation_ticks(&self) -> i32 {
+        (self.hurt_cooldown.load(Relaxed) - HURT_DURATION).max(0)
+    }
+
+    pub fn ticks_since_last_hurt_by_mob(&self) -> i32 {
+        self.entity.tick_count.load(Relaxed) - self.get_last_hurt_by_mob_timestamp()
+    }
+
     pub fn get_last_hurt_by_mob_timestamp(&self) -> i32 {
         self.last_hurt_by_mob_timestamp.load(Relaxed)
     }
@@ -4748,7 +4756,9 @@ impl EntityBase for LivingEntity {
         // from continuing to be simulated (accumulating fall_distance/velocity).
         // We allow movement during death animation (20 ticks) so knockback is applied.
         let is_alive = !self.dead.load(Relaxed) && self.health.load() > 0.0;
-        let in_death_animation = self.health.load() <= 0.0 && self.death_time.load(Relaxed) < 20;
+        let dragon = self.entity.entity_type == &EntityType::ENDER_DRAGON;
+        let in_death_animation =
+            !dragon && self.health.load() <= 0.0 && self.death_time.load(Relaxed) < 20;
         if is_alive || in_death_animation {
             let _ = self.current_impulse_context_reset_grace_time.fetch_update(
                 Relaxed,
@@ -4756,7 +4766,7 @@ impl EntityBase for LivingEntity {
                 |grace_time| (grace_time > 0).then_some(grace_time - 1),
             );
         }
-        if (is_alive || in_death_animation) && !is_player {
+        if (is_alive || in_death_animation) && !is_player && !dragon {
             let before_travel_box = self.entity.bounding_box.load();
             self.tick_movement(caller);
             // Vanilla-like order: freeze logic runs after movement/collisions.
@@ -5056,7 +5066,7 @@ impl EntityBase for LivingEntity {
 
         self.refresh_dirty_attributes(caller);
 
-        if self.health.load() <= 0.0 {
+        if self.health.load() <= 0.0 && !dragon {
             let time = self
                 .death_time
                 .fetch_update(Relaxed, Relaxed, |time| Some(time.saturating_add(1)))
