@@ -556,8 +556,7 @@ impl DispenserBlock {
     }
 
     fn dispense_armor_stand(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
-        let target = Self::target_position(ctx).to_f64();
-        let spawn_pos = target + Vector3::new(0.5, 0.0, 0.5);
+        let spawn_pos = Self::target_position(ctx).to_f64();
         // Vanilla Direction.toYRot uses horizontal indices, with -1 for either vertical direction.
         let yaw = match ctx.facing {
             Facing::South => 0.0,
