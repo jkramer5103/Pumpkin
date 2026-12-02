@@ -251,6 +251,7 @@ pub fn ensure_builtin_test_functions_registered() {
         register_test_function("pumpkin:dispenser_minecart_places_on_rail", dispensers_and_droppers_extended::test_dispenser_minecart_places_on_rail);
         register_test_function("pumpkin:dispenser_boat_places_on_water", dispensers_and_droppers_extended::test_dispenser_boat_places_on_water);
         register_test_function("pumpkin:dropper_drops_bucket_as_item_entity", dispensers_and_droppers_extended::test_dropper_drops_item_entity_into_air);
+        register_test_function("pumpkin:replaced_dispenser_does_not_tick_dropper", dispensers_and_droppers_extended::test_replaced_dispenser_does_not_tick_dropper);
         register_test_function("pumpkin:dropper_transfers_into_hopper_and_barrel", dispensers_and_droppers_extended::test_dropper_transfers_into_hopper_and_barrel);
 
         // containers_and_hoppers_extended

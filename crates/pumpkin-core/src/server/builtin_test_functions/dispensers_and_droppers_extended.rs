@@ -388,3 +388,42 @@ pub(super) async fn test_dropper_transfers_into_hopper_and_barrel(
         .then_succeed();
     Ok(())
 }
+
+pub(super) async fn test_replaced_dispenser_does_not_tick_dropper(
+    test: GameTestContext,
+) -> GameTestResult<()> {
+    test.set_dimensions(4, 4, 4).await?;
+    let position = BlockPos::new(1, 1, 1);
+    let power = position.west();
+    let mut dispenser = DispenserLikeProperties::default(&Block::DISPENSER);
+    dispenser.facing = Facing::Up;
+    test.set_block(&position, dispenser.to_state_id(&Block::DISPENSER))
+        .await?;
+    test.set_block_default(&power, &Block::REDSTONE_BLOCK)
+        .await?;
+
+    test.start_sequence()
+        .then_idle(2)
+        .then_execute(move |test| async move {
+            test.set_block_default(&power, &Block::AIR).await?;
+            let mut dropper = DispenserLikeProperties::default(&Block::DROPPER);
+            dropper.facing = Facing::Up;
+            test.set_block(&position, dropper.to_state_id(&Block::DROPPER))
+                .await?;
+            test.set_container_item(&position, 0, "minecraft:gold_ingot", 2)
+                .await?;
+            test.set_block_default(&power, &Block::REDSTONE_BLOCK).await
+        })
+        .then_idle(3)
+        .then_execute(move |test| async move {
+            test.assert_container_contains_count(&position, "minecraft:gold_ingot", 2)
+                .await
+        })
+        .then_idle(2)
+        .then_execute(move |test| async move {
+            test.assert_container_contains_count(&position, "minecraft:gold_ingot", 1)
+                .await
+        })
+        .then_succeed();
+    Ok(())
+}

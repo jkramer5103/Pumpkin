@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "structure": "minecraft:empty",
+  "function": "pumpkin:replaced_dispenser_does_not_tick_dropper",
+  "max_ticks": 20,
+  "setup_ticks": 0
+}
