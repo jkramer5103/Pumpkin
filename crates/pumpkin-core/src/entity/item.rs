@@ -160,6 +160,11 @@ impl ItemEntity {
         }
     }
 
+    /// Vanilla `ItemEntity.setExtendedLifetime` starts the item at a negative age.
+    pub fn set_extended_lifetime(&self) {
+        self.item_age.store(-LIFETIME, Ordering::Relaxed);
+    }
+
     pub const fn get_item_stack(&self) -> &Mutex<ItemStack> {
         &self.item_stack
     }

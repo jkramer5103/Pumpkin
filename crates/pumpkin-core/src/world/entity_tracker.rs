@@ -920,6 +920,9 @@ impl TrackedEntity {
                 ClientPlatform::SimulatedPlayer(_) => {}
             }
         }
+        if let Some(mob) = self.entity.get_mob() {
+            mob.start_seen_by_player(player);
+        }
     }
 
     pub fn remove_pairing(&self, player: &Player) {
@@ -966,6 +969,11 @@ impl TrackedEntity {
                 }),
             );
         }
+        if let Some(mob) = self.entity.get_mob() {
+            for player in seen_by.values() {
+                mob.stop_seen_by_player(player);
+            }
+        }
     }
 
     /// Vanilla `TrackedEntity.removePlayer`: despawn on the client, only if it was paired.
@@ -989,6 +997,9 @@ impl TrackedEntity {
                 self.bedrock_watchers.fetch_sub(1, Relaxed);
             }
             self.remove_pairing(player);
+            if let Some(mob) = self.entity.get_mob() {
+                mob.stop_seen_by_player(player);
+            }
         }
     }
 
@@ -1008,8 +1019,13 @@ impl TrackedEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&player.gameprofile.id)
             .is_some();
-        if removed && matches!(player.client.as_ref(), ClientPlatform::Bedrock(_)) {
-            self.bedrock_watchers.fetch_sub(1, Relaxed);
+        if removed {
+            if matches!(player.client.as_ref(), ClientPlatform::Bedrock(_)) {
+                self.bedrock_watchers.fetch_sub(1, Relaxed);
+            }
+            if let Some(mob) = self.entity.get_mob() {
+                mob.stop_seen_by_player(player);
+            }
         }
     }
 

@@ -2288,6 +2288,12 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn post_tick(&self) {}
 
+    fn start_seen_by_player(&self, _player: &Player) {}
+
+    fn stop_seen_by_player(&self, _player: &Player) {}
+
+    fn on_custom_name_changed(&self) {}
+
     fn base_tick(&self) {}
 
     fn travel(&self, _caller: &dyn EntityBase) -> bool {
