@@ -83,8 +83,9 @@ impl EntityBase for DragonFireballEntity {
         self.thrown.process_tick(
             caller,
             server,
-            HurtingProjectile::INERTIA,
-            HurtingProjectile::LIQUID_INERTIA,
+            // Vanilla widens its float inertia values to double before applying them.
+            f64::from(0.95f32),
+            f64::from(0.8f32),
             false,
             |other| !self.is_owned_entity(other),
         );
