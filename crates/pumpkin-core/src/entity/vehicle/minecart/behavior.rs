@@ -158,12 +158,11 @@ pub(super) fn pushable_by(own_id: i32, own_team: Option<&Team>, other: &dyn Enti
 /// without AI (MC-192836). [`pushable_by`] comes first and leaves out armor stands
 /// (MC-90923).
 pub(super) fn can_be_picked_up(other: &dyn EntityBase) -> bool {
+    let entity_type = other.get_entity().entity_type;
     other.get_player().is_none()
-        && !matches!(
-            other.get_entity().entity_type,
-            &EntityType::IRON_GOLEM | &EntityType::WITHER
-        )
-        && !is_minecart(other.get_entity().entity_type)
+        && entity_type != &EntityType::IRON_GOLEM
+        && entity_type != &EntityType::WITHER
+        && !is_minecart(entity_type)
         && !other.is_passenger()
 }
 

@@ -93,7 +93,7 @@ impl EntityBase for EndCrystalEntity {
             };
             let mut event = BlockIgniteEvent::new(pos, state.to_block(), None);
             if let Some(server) = world.server.upgrade() {
-                server.plugin_manager.fire_blocking(&server, &mut event);
+                event = server.plugin_manager.fire_blocking(&server, event);
             }
             if !event.cancelled {
                 world.set_block_state(&pos, state, BlockFlags::NOTIFY_ALL);

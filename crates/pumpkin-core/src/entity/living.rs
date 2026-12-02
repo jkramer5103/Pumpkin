@@ -3197,7 +3197,7 @@ impl LivingEntity {
             // Wither roses drop at the victim's position even with mob drops disabled.
             world.spawn_item_at(
                 self.entity.pos.load(),
-                ItemStack::new(1, &Item::WITHER_ROSE),
+                ItemStack::new(1, &pumpkin_data::item::Item::WITHER_ROSE),
             );
         }
     }
@@ -4478,7 +4478,7 @@ impl LivingEntity {
                 self.last_hurt_by_player_memory_time
                     .store(LAST_HURT_BY_PLAYER_MEMORY_TIME, Relaxed);
             } else if attacker.get_entity().entity_type == &EntityType::WOLF
-                && let Some(wolf) = attacker.get_mob().and_then(Mob::as_tamable)
+                && let Some(wolf) = attacker.get_mob().and_then(|mob| mob.as_tamable())
                 && wolf.is_tame()
             {
                 let owner = wolf.get_owner();

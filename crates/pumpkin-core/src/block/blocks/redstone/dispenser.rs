@@ -560,10 +560,10 @@ impl DispenserBlock {
         let spawn_pos = target + Vector3::new(0.5, 0.0, 0.5);
         // Vanilla Direction.toYRot uses horizontal indices, with -1 for either vertical direction.
         let yaw = match ctx.facing {
-            BlockDirection::South => 0.0,
-            BlockDirection::West => 90.0,
-            BlockDirection::North => 180.0,
-            BlockDirection::East | BlockDirection::Up | BlockDirection::Down => 270.0,
+            Facing::South => 0.0,
+            Facing::West => 90.0,
+            Facing::North => 180.0,
+            Facing::East | Facing::Up | Facing::Down => 270.0,
         };
         let entity = Entity::new(ctx.world.clone(), spawn_pos, &EntityType::ARMOR_STAND);
         entity.set_rotation(yaw, 0.0);
